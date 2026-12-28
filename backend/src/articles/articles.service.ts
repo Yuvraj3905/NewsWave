@@ -28,6 +28,10 @@ import { MediaService } from '../media/media.service';
 import { WebhookService } from '../webhook/webhook.service';
 import { SocialService } from '../social/social.service';
 
+// Retry delay after a failed sweep. Above Neon's 5-min autosuspend so retries
+// don't keep the DB awake.
+const SWEEP_RETRY_MS = 900_000;
+
 const slugify = (text: string) => {
   const base = text
     .toLowerCase()
@@ -130,13 +134,19 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         select: { id: true, scheduled_at: true },
       });
       if (!next?.scheduled_at) return;
-      this.sweepTimer = setTimeout(() => {
-        void this.runDueSweep('timer');
-      }, nextSweepDelay(next.scheduled_at, Date.now()));
-      this.sweepTimer.unref();
+      this.setSweepTimer(nextSweepDelay(next.scheduled_at, Date.now()));
     } catch (err) {
       this.logger.warn(`Arming scheduler failed: ${(err as Error).message}`);
+      this.setSweepTimer(SWEEP_RETRY_MS);
     }
+  }
+
+  private setSweepTimer(delayMs: number) {
+    if (this.sweepTimer) clearTimeout(this.sweepTimer);
+    this.sweepTimer = setTimeout(() => {
+      void this.runDueSweep('timer');
+    }, delayMs);
+    this.sweepTimer.unref();
   }
 
   private async runDueSweep(reason: string) {
@@ -149,6 +159,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(
         `Scheduler sweep (${reason}) failed: ${(err as Error).message}`,
       );
+      this.setSweepTimer(SWEEP_RETRY_MS);
     }
   }
 
