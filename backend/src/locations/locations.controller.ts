@@ -6,11 +6,16 @@ import {
   Param,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsString, MinLength } from 'class-validator';
 import { LocationsService } from './locations.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  ClearPublicCacheInterceptor,
+  PublicCacheInterceptor,
+} from '../common/public-cache';
 
 class CreateLocationDto {
   @IsString()
@@ -20,10 +25,12 @@ class CreateLocationDto {
 
 @ApiTags('Locations')
 @Controller('locations')
+@UseInterceptors(ClearPublicCacheInterceptor)
 export class LocationsController {
   constructor(private readonly service: LocationsService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheInterceptor)
   @ApiOperation({ summary: 'List all locations' })
   list() {
     return this.service.findAll();

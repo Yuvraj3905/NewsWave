@@ -39,13 +39,19 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { ArticleLanguage } from './article-translation.entity';
+import {
+  ClearPublicCacheInterceptor,
+  PublicCacheInterceptor,
+} from '../common/public-cache';
 
 @ApiTags('Articles')
 @Controller('articles')
+@UseInterceptors(ClearPublicCacheInterceptor)
 export class ArticlesController {
   constructor(private readonly service: ArticlesService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheInterceptor)
   @ApiOperation({ summary: 'List articles (public, supports ?lang=en|hi|pa)' })
   list(@Query() query: ListArticlesDto) {
     query.includeUnpublished = false;
@@ -64,6 +70,7 @@ export class ArticlesController {
   }
 
   @Get('latest')
+  @UseInterceptors(PublicCacheInterceptor)
   @ApiOperation({ summary: 'Latest 10 article headings (public)' })
   @ApiQuery({ name: 'lang', enum: SUPPORTED_LANGUAGES, required: false })
   latest(@Query('lang') lang?: SupportedLanguage) {
@@ -86,6 +93,7 @@ export class ArticlesController {
     return this.service.analytics();
   }
 
+  // Not cached: each call increments the view counter.
   @Get('slug/:slug')
   @ApiOperation({ summary: 'Get article by slug (public, increments views)' })
   @ApiQuery({ name: 'lang', enum: SUPPORTED_LANGUAGES, required: false })
@@ -97,6 +105,7 @@ export class ArticlesController {
   }
 
   @Get('slug/:slug/related')
+  @UseInterceptors(PublicCacheInterceptor)
   @ApiOperation({ summary: 'Related articles (public)' })
   @ApiQuery({ name: 'lang', enum: SUPPORTED_LANGUAGES, required: false })
   related(
