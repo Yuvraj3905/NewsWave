@@ -27,6 +27,7 @@ import { LocationsService } from '../locations/locations.service';
 import { MediaService } from '../media/media.service';
 import { WebhookService } from '../webhook/webhook.service';
 import { SocialService } from '../social/social.service';
+import { clearPublicCache } from '../common/public-cache';
 
 // Retry delay after a failed sweep. Above Neon's 5-min autosuspend so retries
 // don't keep the DB awake.
@@ -300,6 +301,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       // fires the webhook only. Add post_to_* columns if per-article social
       // on schedule is needed.
       const saved = await this.repo.save(article);
+      clearPublicCache();
       try {
         await this.dispatchPublish(saved);
       } catch (err) {
